@@ -1,0 +1,6 @@
+{
+  "firestore": {
+    "rules": "firebase-config/firestore.rules"
+  }
+}
+

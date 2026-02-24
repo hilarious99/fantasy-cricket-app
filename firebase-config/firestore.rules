@@ -1,0 +1,49 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // User profile documents
+    match /users/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Fantasy teams – user can only manage their own teams
+    match /teams/{teamId} {
+      allow read: if request.auth != null;
+
+      allow write: if request.auth != null
+        && (
+          // Creating a new team
+          (!exists(/databases/$(database)/documents/teams/$(teamId))
+            && request.resource.data.user_id == request.auth.uid)
+          ||
+          // Updating an existing team
+          (exists(/databases/$(database)/documents/teams/$(teamId))
+            && resource.data.user_id == request.auth.uid)
+        );
+    }
+
+    // Server-driven scoring data: read-only from clients
+    match /matches/{matchId} {
+      allow read: if true;  // or request.auth != null;
+      allow write: if false;
+    }
+
+    match /player_points/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /leaderboard/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /ai_insights/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}
+

@@ -1,0 +1,56 @@
+name: Fantasy Cricket Scoring Cron
+
+on:
+  schedule:
+    # Every 3 minutes, as per documentation example
+    - cron: "*/3 * * * *"
+  workflow_dispatch:
+    inputs:
+      match_id:
+        description: "Override match ID (optional)"
+        required: false
+        default: ""
+
+jobs:
+  run-scoring:
+    runs-on: ubuntu-latest
+
+    env:
+      CLOUD_RUN_URL: ${{ secrets.CLOUD_RUN_URL }}
+      API_AUTH_TOKEN: ${{ secrets.API_AUTH_TOKEN }}
+
+    steps:
+      - name: Validate configuration
+        run: |
+          if [ -z "${CLOUD_RUN_URL}" ]; then
+            echo "CLOUD_RUN_URL secret is required"
+            exit 1
+          fi
+
+      - name: Determine match ID
+        id: match
+        run: |
+          if [ -n "${{ github.event.inputs.match_id }}" ]; then
+            echo "match_id=${{ github.event.inputs.match_id }}" >> $GITHUB_OUTPUT
+          else
+            # For demo/small-scale usage, a single active match can be hard-coded here
+            # or provided via repository variable.
+            echo "match_id=${{ vars.DEFAULT_MATCH_ID }}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Trigger Cloud Run scoring worker
+        run: |
+          MATCH_ID="${{ steps.match.outputs.match_id }}"
+          echo "Triggering scoring for match_id=${MATCH_ID}"
+
+          # Optional bearer token header if your Cloud Run service is protected
+          AUTH_HEADER=""
+          if [ -n "${API_AUTH_TOKEN}" ]; then
+            AUTH_HEADER="Authorization: Bearer ${API_AUTH_TOKEN}"
+          fi
+
+          curl -sS -X POST "${CLOUD_RUN_URL}/run-scoring" \
+            -H "Content-Type: application/json" \
+            ${AUTH_HEADER:+-H "${AUTH_HEADER}"} \
+            -d "{\"match_id\": \"${MATCH_ID}\"}"
+
